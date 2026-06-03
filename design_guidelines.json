@@ -1,0 +1,94 @@
+{
+  "project_info": {
+    "name": "Vampir Köylü",
+    "type": "Mobile Web Game App (React/Tailwind)",
+    "domain": "Social Deduction Gaming",
+    "theme": "dark",
+    "archetype": 5,
+    "archetype_name": "Luxury / Cinematic (Gothic Variant)"
+  },
+  "design_system": {
+    "colors": {
+      "background_base": "#09050A",
+      "surface_default": "#120A16",
+      "surface_elevated": "#1C1014",
+      "primary_vampire": "#DC2626",
+      "primary_vampire_hover": "#991B1B",
+      "secondary_village": "#F59E0B",
+      "secondary_village_hover": "#D97706",
+      "text_primary": "#F3F2F1",
+      "text_secondary": "#A19D9C",
+      "border_subtle": "rgba(255, 255, 255, 0.08)",
+      "border_accent": "rgba(220, 38, 38, 0.3)"
+    },
+    "typography": {
+      "heading_font": "Cinzel, Cormorant Garamond, serif",
+      "body_font": "Outfit, Manrope, sans-serif",
+      "rules": [
+        "DO NOT use Inter, Roboto, or standard sans-serif for headings.",
+        "Headings must use tight letter spacing (tracking-tight) to create a dramatic, cinematic feel.",
+        "H1 (Main Titles): text-4xl sm:text-5xl font-serif text-red-600 drop-shadow-[0_0_15px_rgba(220,38,38,0.5)].",
+        "Body text must be highly legible and off-white for contrast against deep dark backgrounds."
+      ]
+    },
+    "surfaces_and_micro_themes": {
+      "glassmorphism_heavy": "bg-black/70 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.8)]",
+      "game_cards": "bg-[#120A16] border border-red-900/30 rounded-2xl p-6 transition-all duration-300",
+      "active_target_glow": "shadow-[inset_0_0_20px_rgba(220,38,38,0.2)] border-red-500/50",
+      "safe_target_glow": "shadow-[inset_0_0_20px_rgba(245,158,11,0.15)] border-amber-500/50"
+    },
+    "layout_and_spacing": {
+      "strategy": "Mobile-First Bento Grid & Stacked Action Cards",
+      "spacing_scale": "Use generous padding (p-6, p-8) inside containers so content breathes.",
+      "alignment": "Center-align dramatic game state announcements (e.g., 'GECE OLDU', 'VAMPİR KAZANDI'). Left-align functional data like player lists and settings."
+    },
+    "components": {
+      "buttons": "Customized Shadcn. Primary buttons (Blood Red) for hostile/action elements. Secondary buttons (Charcoal/Amber) for safe/utility actions. ALWAYS include hover states with higher contrast.",
+      "inputs": "Shadcn inputs stripped of light borders. bg-black/50 border-white/10 text-white focus:border-red-500/50 focus:ring-1 focus:ring-red-500/50.",
+      "dialogs_modals": "Used for Role Reveal and Settings. Must use 'glassmorphism_heavy' styling with a stark, minimal presentation.",
+      "icons": "Use lucide-react. Prefer sharp, distinct icons (Swords, Moon, Sun, Skull, Shield).",
+      "testing": "CRITICAL: All interactive and key informational elements MUST include a data-testid attribute in kebab-case (e.g., data-testid='create-room-btn', data-testid='player-list-item')."
+    },
+    "screens_and_ux": {
+      "home_screen": "Cinematic entry. Background image of dark castle. 'VAMPİR KÖYLÜ' title. Buttons: 'Oda Oluştur' (Create Room) and 'Odaya Katıl' (Join Room). Guest mode visible (username only).",
+      "join_room": "Minimal pin-code style input for the 4-6 character room code.",
+      "room_setup": "Host controls. Sliders/Selectors for player count (6-15) and Narrator (Anlatıcı) selection. Generates shareable code.",
+      "lobby": "Live player list with staggered Framer Motion entrance animations. Host 'Oyunu Başlat' (Start Game) button.",
+      "role_reveal": "Suspenseful modal overlay. 'Rolünü Gör' (View Role) button that requires tap-and-hold to prevent accidental reveals to others.",
+      "night_phase": "Deep red tint. Specialized action screens for active roles (Vampir kurban seçer, Doktor kurtarır, Kahin araştırır).",
+      "day_phase": "Warmer amber tint. Discussion timer at the top. Voting interface (Kimi asıyoruz?) showing alive players.",
+      "narrator_panel": "'Control Room' grid layout. Dense, functional view of all players, their true roles, alive/dead status, and manual override buttons to moderate the game.",
+      "game_over": "Dramatic screen. 'VAMPİRLER KAZANDI' (Red) or 'KÖYLÜLER KAZANDI' (Amber) with game stats/history button."
+    },
+    "animations": {
+      "general": "Use Framer Motion for page transitions and micro-interactions.",
+      "role_reveal": "Heartbeat scale effect on role icon.",
+      "night_to_day": "Smooth background color transition from pure black/red to a slightly lighter charcoal/amber."
+    },
+    "accessibility": {
+      "contrast": "Ensure all text meets minimum APCA/WCAG contrast against the dark surfaces.",
+      "reduced_motion": "Respect prefers-reduced-motion for heavy background animations."
+    },
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/34860323/pexels-photo-34860323.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "hero_background",
+        "description": "Medieval dark castle at night - Use for Home/Lobby background with heavy black/red overlay (bg-black/60)."
+      },
+      {
+        "url": "https://images.pexels.com/photos/18709454/pexels-photo-18709454.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "night_phase_background",
+        "description": "Blood moon - Use as a subtle backdrop for the Night Phase (Gece) screens."
+      },
+      {
+        "url": "https://images.pexels.com/photos/5947870/pexels-photo-5947870.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "day_phase_background",
+        "description": "Candles in the dark - Use for Day Phase (Gündüz) and discussion screens."
+      }
+    ],
+    "tech_stack_instructions": {
+      "language": "React JS (not TS based on environment instructions), Tailwind CSS, Framer Motion, Shadcn UI.",
+      "routing": "Assume standard React routing or Expo-equivalent mobile views."
+    }
+  }
+}
