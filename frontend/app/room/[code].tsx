@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { theme, ROLE_INFO } from "@/src/theme";
 import { useGameSocket } from "@/src/useGameSocket";
 import { storage } from "@/src/utils/storage";
+import PressHoldReveal from "@/src/components/PressHoldReveal";
 
 export default function RoomScreen() {
   const { code: rawCode, pid: rawPid } = useLocalSearchParams<{ code: string; pid?: string }>();
@@ -24,6 +25,20 @@ export default function RoomScreen() {
   }, [code, playerId]);
 
   const { state, chat, error, connected, send, clearError } = useGameSocket(code, playerId);
+
+  // Persist active room for "Devam Et" on home; clear when game ends
+  useEffect(() => {
+    if (code && playerId) storage.setItem("vk_active_room", code);
+  }, [code, playerId]);
+
+  useEffect(() => {
+    if (state?.phase === "ended") storage.removeItem("vk_active_room");
+  }, [state?.phase]);
+
+  async function handleLeave() {
+    await storage.removeItem("vk_active_room");
+    router.replace("/");
+  }
 
   if (resolving) {
     return (
@@ -59,7 +74,7 @@ export default function RoomScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, getPhaseBg(state.phase)]} edges={["top", "bottom"]} testID="room-screen">
-      <RoomHeader code={code} state={state} connected={connected} onLeave={() => router.replace("/")} />
+      <RoomHeader code={code} state={state} connected={connected} onLeave={handleLeave} />
       <PhaseContent state={state} playerId={playerId} send={send} chat={chat} />
       <ErrorToast error={error} onClose={clearError} />
     </SafeAreaView>
@@ -218,18 +233,27 @@ function GameView({ state, playerId, send, chat }: any) {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
-      {/* Role badge */}
+      {/* Role reveal (press-and-hold) */}
       {!isNarrator && state.my_role && (
-        <TouchableOpacity style={styles.roleBadge} onPress={() => setShowRole(true)} testID="role-badge">
-          <Text style={styles.roleEmoji}>{ROLE_INFO[state.my_role]?.emoji}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.roleBadgeLabel}>SENİN ROLÜN</Text>
-            <Text style={[styles.roleBadgeName, { color: ROLE_INFO[state.my_role]?.color }]}>
-              {ROLE_INFO[state.my_role]?.label}
-            </Text>
-          </View>
-          <Text style={styles.tapHint}>Detay ›</Text>
-        </TouchableOpacity>
+        <View testID="role-badge">
+          <PressHoldReveal
+            lockedTitle="ROLÜNÜ GÖRMEK İÇİN BASILI TUT"
+            lockedHint="Kartı basılı tut, ~1 sn sonra açılır. Bıraktığında kapanır."
+            accent={ROLE_INFO[state.my_role]?.color}
+            testID="press-hold-role"
+          >
+            <TouchableOpacity activeOpacity={1} onPress={() => setShowRole(true)} style={styles.revealInner}>
+              <Text style={styles.roleEmoji}>{ROLE_INFO[state.my_role]?.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.roleBadgeLabel}>SENİN ROLÜN</Text>
+                <Text style={[styles.roleBadgeName, { color: ROLE_INFO[state.my_role]?.color }]} testID="revealed-role-name">
+                  {ROLE_INFO[state.my_role]?.label}
+                </Text>
+                <Text style={styles.revealDetail}>Bırakınca kapanır  •  Detay için tıkla</Text>
+              </View>
+            </TouchableOpacity>
+          </PressHoldReveal>
+        </View>
       )}
       {isNarrator && (
         <View style={[styles.roleBadge, { borderColor: "rgba(245,158,11,0.4)" }]}>
@@ -246,18 +270,25 @@ function GameView({ state, playerId, send, chat }: any) {
       {state.phase === "day" && <DayActions state={state} playerId={playerId} send={send} />}
       {state.phase === "voting" && <VotingActions state={state} playerId={playerId} send={send} />}
 
-      {/* Falci results */}
+      {/* Falci results — also gated by press-and-hold */}
       {state.my_falci_results?.length > 0 && (
-        <View style={styles.card}>
+        <View style={{ marginTop: 18 }} testID="falci-results">
           <Text style={styles.sectionLabel}>🔮 FALCI BULGULARIN</Text>
-          {state.my_falci_results.map((r: any, i: number) => (
-            <View key={i} style={styles.playerRow}>
-              <Text style={styles.playerName}>{r.target_name}</Text>
-              <Text style={[styles.playerSub, { color: ROLE_INFO[r.role]?.color || "#fff", fontWeight: "700" }]}>
-                {ROLE_INFO[r.role]?.emoji} {ROLE_INFO[r.role]?.label}
-              </Text>
-            </View>
-          ))}
+          <PressHoldReveal
+            lockedTitle="BULGULARINI GÖRMEK İÇİN BASILI TUT"
+            lockedHint="Falcı sırların yalnızca sen bakarken açığa çıksın."
+            accent={ROLE_INFO.falci.color}
+            testID="press-hold-falci"
+          >
+            {state.my_falci_results.map((r: any, i: number) => (
+              <View key={i} style={styles.playerRow}>
+                <Text style={styles.playerName}>{r.target_name}</Text>
+                <Text style={[styles.playerSub, { color: ROLE_INFO[r.role]?.color || "#fff", fontWeight: "700" }]}>
+                  {ROLE_INFO[r.role]?.emoji} {ROLE_INFO[r.role]?.label}
+                </Text>
+              </View>
+            ))}
+          </PressHoldReveal>
         </View>
       )}
 
@@ -488,7 +519,7 @@ function EndView({ state }: any) {
         ))}
       </View>
 
-      <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace("/")} testID="back-home-btn">
+      <TouchableOpacity style={styles.primaryBtn} onPress={async () => { await storage.removeItem("vk_active_room"); router.replace("/"); }} testID="back-home-btn">
         <Text style={styles.primaryBtnText}>ANA EKRAN</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -592,6 +623,8 @@ const styles = StyleSheet.create({
   waitingBox: { alignItems: "center", marginTop: 22, padding: 18 },
   waitingText: { color: theme.colors.textSecondary, marginTop: 12, fontSize: 13 },
   roleBadge: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: theme.colors.surfaceElevated, padding: 16, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderAccent },
+  revealInner: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 2 },
+  revealDetail: { color: theme.colors.textMuted, fontSize: 10, letterSpacing: 1, marginTop: 4 },
   roleEmoji: { fontSize: 36 },
   roleBadgeLabel: { color: theme.colors.textMuted, fontSize: 10, letterSpacing: 2, fontWeight: "700" },
   roleBadgeName: { fontSize: 22, fontWeight: "900", marginTop: 2 },

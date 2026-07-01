@@ -406,8 +406,18 @@ async def ws_endpoint(websocket: WebSocket, code: str, player_id: str):
         await websocket.close()
         return
 
+    # If there's an existing connection for this player, close it (takeover-style reconnect)
+    existing = room.connections.get(player_id)
+    if existing is not None and existing is not websocket:
+        try:
+            await existing.close()
+        except Exception:
+            pass
+
     room.connections[player_id] = websocket
     room.players[player_id].connected = True
+    # Personal welcome-back / initial state event
+    await websocket.send_json({"type": "state", "payload": room.public_state(player_id)})
     await broadcast(room)
 
     try:
@@ -537,14 +547,14 @@ async def ws_endpoint(websocket: WebSocket, code: str, player_id: str):
     except Exception as e:
         logger.error(f"ws error: {e}")
     finally:
-        room.connections.pop(player_id, None)
-        if player_id in room.players:
-            room.players[player_id].connected = False
-            # If lobby and player leaves, remove them entirely
-            if room.phase == PHASE_LOBBY and player_id != room.host_id:
-                room.players.pop(player_id, None)
-        # Clean up empty rooms
-        if not any(p.connected for p in room.players.values()) and room.phase in (PHASE_LOBBY, PHASE_ENDED):
+        # Only remove if the current connection is still this one (avoid clobbering a fresh reconnect)
+        if room.connections.get(player_id) is websocket:
+            room.connections.pop(player_id, None)
+            if player_id in room.players:
+                room.players[player_id].connected = False
+        # Clean up empty rooms only when nobody's connected AND not mid-game
+        any_connected = any(p.connected for p in room.players.values())
+        if not any_connected and room.phase in (PHASE_LOBBY, PHASE_ENDED):
             rooms.pop(code, None)
         else:
             await broadcast(room)

@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only regression for 2 new features (press-and-hold role reveal + Devam Et resume card). All 5 primary test cases PASSED on mobile viewport 414x896 against public Expo web preview. Home shows no resume card on fresh load, real UI create flow persists room→home shows DEVAM EDEN OYUN card with code+player name, tapping card navigates back to same room via WS reconnect, press-hold on role card hides role until held ~1s (then reveals 'Köylü'), releases hide role again, leave-btn cleans up resume card. Regression: create/join/history entry points all render. No React Native or Expo issues detected in code review.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_3.json"],
+  "action_items": [
+    "MINOR (edge case, optional): Room screen (/app/frontend/app/room/[code].tsx line 30-32) persists vk_active_room but does NOT persist vk_pid_${code} when arriving via URL query param. If a user deep-links directly into /room/CODE?pid=XXX (or hard-refreshes), returning home will not show the resume card because checkActive() requires vk_pid_${code} in storage. Normal UI flow (create.tsx/join.tsx save pid before nav) works. Suggest: in room/[code].tsx add storage.setItem(`vk_pid_${code}`, playerId) inside the same effect that sets vk_active_room, so deep-link + refresh works.",
+    "MINOR (cosmetic): Brief duplicate <div data-testid=\"app-title\"> observed during Expo Router transition from /room to /. Not user-visible, just clutters selectors. Could be caused by route transition mounting new tree before unmounting old. Confirm animation vs. leak with React DevTools if it recurs."
+  ],
+  "critical_code_review_comments": [
+    "PressHoldReveal.tsx cleanly uses Animated.timing with useNativeDriver: false (required on web) — good.",
+    "index.tsx checkActive verifies room via GET /api/rooms/{code} AND checks player is still in list AND phase != ended — robust cleanup of stale state.",
+    "Handled ended-phase cleanup in room screen via useEffect on state.phase — good.",
+    "back-home-btn and leave-btn both call storage.removeItem('vk_active_room') — consistent.",
+    "PressHoldReveal children only render when revealed=true — this means Playwright cannot see revealed-role-name in DOM before hold (correct privacy behavior)."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "n/a (skipped)", "frontend": "100% (5/5 features)" },
+  "seed_data_creation": "Created one throwaway room via UI (host HostUser) + 5 API-joined players (P1-P5), started game, then left. Rooms are ephemeral in-memory so no cleanup needed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Feature 1 press-and-hold works via HOLD_MS=900ms. Playwright mouse.down() + wait 1300ms + check visible 'revealed-role-name' then mouse.up() + check hidden pattern works reliably. Feature 2 relies on storage keys vk_active_room + vk_pid_${code}; only set by create.tsx/join.tsx (NOT room/[code].tsx) so any test bypassing UI create flow (e.g., direct page.goto to /room/CODE?pid=...) will fail to see the resume card. Backend URL: https://vampire-village-game-3.preview.emergentagent.com. POST /api/rooms returns {code, player_id} (NOT host_id). Use wait_until='domcontentloaded' not 'networkidle' — WebSocket keeps network active.",
+  "rca_of_issue": "No bugs blocking release. Only edge case: pid from URL param is never mirrored into storage, so resume-card discovery relies on create/join flows having saved it earlier. Fix is one line in room/[code].tsx."
+}
