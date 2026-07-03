@@ -28,7 +28,10 @@ export default function RoomScreen() {
 
   // Persist active room for "Devam Et" on home; clear when game ends
   useEffect(() => {
-    if (code && playerId) storage.setItem("vk_active_room", code);
+    if (code && playerId) {
+      storage.setItem("vk_active_room", code);
+      storage.setItem(`vk_pid_${code}`, playerId);
+    }
   }, [code, playerId]);
 
   useEffect(() => {
