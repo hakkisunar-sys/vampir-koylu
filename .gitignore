@@ -86,3 +86,8 @@ android-sdk/
 credentials.json
 *.key
 .credentials
+
+# Keep safe configuration templates in source control
+!**/.env.example
+# Metro cache is generated locally
+**/.metro-cache/

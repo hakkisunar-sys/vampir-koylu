@@ -6,7 +6,7 @@ import pytest
 import requests
 import websockets
 
-BASE_URL = os.environ.get("EXPO_PUBLIC_BACKEND_URL", "https://vampire-village-game-3.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("EXPO_PUBLIC_BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
 WS_URL = BASE_URL.replace("https://", "wss://").replace("http://", "ws://")
 
 
