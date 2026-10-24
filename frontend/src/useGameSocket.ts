@@ -1,3 +1,4 @@
+import { BACKEND } from "./config";
 import { useEffect, useRef, useState, useCallback } from "react";
 
 export type GameState = {
@@ -26,72 +27,76 @@ export type GameState = {
 
 export type ChatMsg = { from: string; text: string; at: string };
 
-function buildWsUrl(code: string, playerId: string) {
-  const base = process.env.EXPO_PUBLIC_BACKEND_URL || "";
-  const wsBase = base.replace(/^http/, "ws");
-  return `${wsBase}/api/ws/${code}?player_id=${encodeURIComponent(playerId)}`;
-}
-
-export function useGameSocket(code: string | null, playerId: string | null) {
+export function useGameSocket(code: string | null, playerId: string | null, token: string | null) {
   const [state, setState] = useState<GameState | null>(null);
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const attemptRef = useRef(0);
-  const closedByUser = useRef(false);
-
-  const connect = useCallback(() => {
-    if (!code || !playerId) return;
-    closedByUser.current = false;
-    try {
-      const ws = new WebSocket(buildWsUrl(code, playerId));
-      wsRef.current = ws;
-      ws.onopen = () => {
-        setConnected(true);
-        attemptRef.current = 0;
-      };
-      ws.onmessage = (evt) => {
-        try {
-          const data = JSON.parse(evt.data);
-          if (data.type === "state") setState(data.payload);
-          else if (data.type === "chat") setChat((prev) => [...prev, data.payload]);
-          else if (data.type === "error") setError(data.message);
-        } catch {}
-      };
-      ws.onerror = () => {};
-      ws.onclose = () => {
-        setConnected(false);
-        if (closedByUser.current) return;
-        attemptRef.current += 1;
-        const delay = Math.min(1000 * 2 ** attemptRef.current, 8000);
-        reconnectRef.current = setTimeout(connect, delay);
-      };
-    } catch (e) {
-      console.warn("ws connect err", e);
-    }
-  }, [code, playerId]);
 
   useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    let current: WebSocket | null = null;
+    setState(null);
+    setChat([]);
+    setError(null);
+    setConnected(false);
+    if (!code || !playerId || !token) return;
+
+    const connect = () => {
+      if (disposed) return;
+      const socket = new WebSocket(`${BACKEND.replace(/^http/, "ws")}/api/ws/${encodeURIComponent(code)}?player_id=${encodeURIComponent(playerId)}`);
+      current = socket;
+      wsRef.current = socket;
+      socket.onopen = () => {
+        if (disposed) { socket.close(); return; }
+        // Secret stays out of URLs, navigation parameters and access logs.
+        socket.send(JSON.stringify({ type: "authenticate", token }));
+      };
+      socket.onmessage = (event) => {
+        if (disposed || current !== socket) return;
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "state") {
+            setState(data.payload);
+            setConnected(true);
+            setError(null);
+            attempt = 0;
+          } else if (data.type === "chat") setChat(prev => [...prev.slice(-99), data.payload]);
+          else if (data.type === "error") setError(data.message);
+        } catch { /* Ignore malformed server messages. */ }
+      };
+      socket.onerror = () => {};
+      socket.onclose = (event) => {
+        if (disposed || current !== socket) return;
+        setConnected(false);
+        if ([4401, 4403, 4404, 4409].includes(event.code)) {
+          setError(event.code === 4409 ? "Oturum başka bir bağlantıda açıldı." : "Oturum doğrulanamadı veya oda artık mevcut değil. Ana ekrana dön.");
+          return;
+        }
+        setError("Bağlantı kesildi; yeniden bağlanılıyor...");
+        timer = setTimeout(connect, Math.min(1000 * 2 ** attempt++, 8000));
+      };
+    };
     connect();
     return () => {
-      closedByUser.current = true;
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.close();
+      disposed = true;
+      clearTimeout(timer);
+      if (current) {
+        current.onclose = null;
+        current.close();
       }
+      wsRef.current = null;
     };
-  }, [connect]);
+  }, [code, playerId, token]);
 
   const send = useCallback((type: string, payload: any = {}) => {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type, payload }));
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type, payload }));
     }
   }, []);
-
   const clearError = useCallback(() => setError(null), []);
-
   return { state, chat, error, connected, send, clearError };
 }

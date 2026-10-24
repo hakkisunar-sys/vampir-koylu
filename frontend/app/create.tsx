@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Text, View, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, ScrollView, Switch } from "react-native";
+import { Text, View, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, ScrollView, Switch, KeyboardAvoidingView, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { KeyboardAvoidingView, Platform } from "react-native";
 import { theme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
-const BACKEND = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BACKEND } from "@/src/config";
 
 export default function CreateRoom() {
   const router = useRouter();
@@ -33,6 +32,9 @@ export default function CreateRoom() {
         throw new Error(d.detail || "Oda oluşturulamadı");
       }
       const data = await res.json();
+      if (!await storage.secureSet(`vk_token_${data.code}`, data.session_token)) {
+        throw new Error("Oturum bu cihaza kaydedilemedi. Tarayıcı depolama izinlerini kontrol edin.");
+      }
       await storage.setItem("vk_name", name.trim());
       await storage.setItem(`vk_pid_${data.code}`, data.player_id);
       router.replace({ pathname: "/room/[code]", params: { code: data.code, pid: data.player_id } });
