@@ -60,9 +60,10 @@ class TestRest:
 
 
 # ---------- WebSocket / full game tests ----------
-async def _ws_connect(code, pid):
+async def _ws_connect(code, pid, token):
     url = f"{WS_URL}/api/ws/{code}?player_id={pid}"
     ws = await websockets.connect(url, max_size=2**22)
+    await ws.send(json.dumps({"type": "authenticate", "token": token}))
     return ws
 
 
@@ -108,15 +109,17 @@ async def test_full_game_flow():
 
     # Join 5 more players (total 6)
     pids = [host_id]
+    tokens = {host_id: r.json()["session_token"]}
     for i in range(5):
         rr = requests.post(f"{BASE_URL}/api/rooms/{code}/join", json={"name": f"TEST_P{i+1}"})
         assert rr.status_code == 200, rr.text
         pids.append(rr.json()["player_id"])
+        tokens[pids[-1]] = rr.json()["session_token"]
 
     # Connect all via WS
     wss = []
     for pid in pids:
-        ws = await _ws_connect(code, pid)
+        ws = await _ws_connect(code, pid, tokens[pid])
         wss.append(ws)
         await _recv_state(ws, timeout=3)
 
@@ -196,7 +199,7 @@ async def test_start_game_insufficient_players():
     code = r.json()["code"]
     host_id = r.json()["player_id"]
 
-    ws = await _ws_connect(code, host_id)
+    ws = await _ws_connect(code, host_id, r.json()["session_token"])
     await _recv_state(ws, timeout=2)
     await ws.send(json.dumps({"type": "start_game", "payload": {}}))
 
@@ -215,4 +218,67 @@ async def test_start_game_insufficient_players():
         pass
 
     assert got_error, "Should have received error for insufficient players"
+    await ws.close()
+
+@pytest.fixture(scope="module", autouse=True)
+def live_backend(tmp_path_factory):
+    """Start an isolated local server unless an explicit remote test URL is set."""
+    global BASE_URL, WS_URL
+    if os.environ.get("EXPO_PUBLIC_BACKEND_URL"):
+        yield None
+        return
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    BASE_URL = f"http://127.0.0.1:{port}"
+    WS_URL = BASE_URL.replace("http://", "ws://")
+    env = {**os.environ, "DATABASE_PATH": str(tmp_path_factory.mktemp("live") / "game.sqlite3")}
+    process = None
+    def start():
+        nonlocal process
+        process = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(port)],
+            cwd=Path(__file__).resolve().parents[1], env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        for _ in range(100):
+            try:
+                if requests.get(BASE_URL + "/api/", timeout=0.2).status_code == 200: return
+            except requests.RequestException: pass
+            if process.poll() is not None: raise RuntimeError("Test server failed to start")
+            time.sleep(0.05)
+        raise RuntimeError("Test server readiness timeout")
+    def restart():
+        process.terminate()
+        process.wait(timeout=10)
+        start()
+    try:
+        start()
+        yield restart
+    finally:
+        if process and process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
+
+
+@pytest.mark.asyncio
+async def test_real_process_restart(live_backend):
+    if live_backend is None:
+        pytest.skip("Never restart an external server")
+    person = requests.post(BASE_URL + "/api/rooms", json={"host_name":"Restart"}).json()
+    ws = await _ws_connect(person["code"], person["player_id"], person["session_token"])
+    await _recv_state(ws)
+    await ws.send(json.dumps({"type":"update_config", "payload":{"vampir":1, "falci":0}}))
+    assert await _drain_until(ws, lambda st: st["role_config"]["vampir"] == 1)
+    await ws.close()
+    live_backend()
+    ws = await _ws_connect(person["code"], person["player_id"], person["session_token"])
+    state = await _recv_state(ws)
+    assert state["role_config"]["vampir"] == 1
+    assert state["host_id"] == person["player_id"]
     await ws.close()

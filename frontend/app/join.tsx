@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { theme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
-const BACKEND = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BACKEND } from "@/src/config";
 
 export default function JoinRoom() {
   const router = useRouter();
@@ -31,6 +31,9 @@ export default function JoinRoom() {
         throw new Error(d.detail || "Katılma başarısız");
       }
       const data = await res.json();
+      if (!await storage.secureSet(`vk_token_${data.code}`, data.session_token)) {
+        throw new Error("Oturum bu cihaza kaydedilemedi. Tarayıcı depolama izinlerini kontrol edin.");
+      }
       await storage.setItem("vk_name", name.trim());
       await storage.setItem(`vk_pid_${data.code}`, data.player_id);
       router.replace({ pathname: "/room/[code]", params: { code: data.code, pid: data.player_id } });

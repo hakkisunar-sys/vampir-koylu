@@ -1,29 +1,26 @@
 services:
-  mongo:
-    image: mongo:7
-    restart: unless-stopped
-    volumes:
-      - mongo-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
   backend:
     build: ./backend
     restart: unless-stopped
     environment:
-      MONGO_URL: mongodb://mongo:27017
-      DB_NAME: vampir_koylu
+      DATABASE_PATH: /data/game.sqlite3
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:8081,http://127.0.0.1:8081}
+    volumes:
+      - game-data:/data
     ports:
       - "${BACKEND_BIND:-127.0.0.1}:8000:8000"
-    depends_on:
-      mongo:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
-  mongo-data:
+  game-data:

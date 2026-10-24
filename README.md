@@ -1,81 +1,145 @@
 # Vampir Köylü
 
-Türkçe, gerçek zamanlı çok oyunculu oyun. Mobil/web arayüzü Expo ve React Native,
-oyun sunucusu FastAPI/WebSocket, biten oyunların geçmişi MongoDB kullanır.
-Geliştirme ve çalıştırma için Emergent hesabı veya anahtarı gerekmez.
+Türkçe çok oyunculu oyun: Expo/React Native + FastAPI/WebSocket + SQLite.
+Çalıştırmak veya geliştirmek için Emergent hesabı, MongoDB veya AI anahtarı gerekmez.
 
-## Bilgisayarda başlatma
+## Tek komutla bilgisayarda çalıştırma
 
-Gerekenler: Docker Compose, Node.js 22 ve npm.
-
-1. Depo kökünde `docker compose up --build -d` çalıştırın.
-2. `http://localhost:8000/api/` adresinde `ok: true` yanıtını kontrol edin.
-3. `frontend/.env.example` dosyasını `frontend/.env` olarak kopyalayın.
-4. `frontend` klasöründe `npm install`, ardından `npm run web` çalıştırın.
-5. Expo'nun gösterdiği yerel adresi açın.
-
-İlk kurulum npm kilit dosyası üretir; doğrulanan kilit dosyası daha sonra depoya
-eklenmelidir. Henüz frontend üretim derlemesi doğrulanmış değildir.
-
-## Gerçek telefon ile test
-
-Telefon ve bilgisayar aynı yerel ağda olmalıdır.
-`frontend/.env` içindeki EXPO_PUBLIC_BACKEND_URL değerini bilgisayarınızın
-yerel IP adresi olarak ayarlayın: örneğin `http://192.168.1.50:8000`.
-Telefondaki localhost bilgisayarınıza işaret etmez.
-
-Sunucunun yerel ağdan erişilmesi için depo kökünde `.env` dosyasına
-`BACKEND_BIND=0.0.0.0` yazın ve `docker compose up -d` ile yeniden oluşturun.
-Bu ayarı yalnızca güvendiğiniz yerel ağda kullanın; 8000 portunu internete açmayın.
-Ardından `frontend` içinde `npm start` çalıştırıp Expo Go ile QR kodunu tarayın.
-Sunucu adresi değiştiğinde Expo'yu yeniden başlatın; dağıtılan uygulama için yeniden
-derleme gerekir. EXPO_PUBLIC değişkenlerine parola veya gizli anahtar koymayın.
-
-## Docker olmadan sunucu
-
-Python 3.11 ve erişilebilir bir MongoDB gerekir. `backend` klasöründe:
+Docker ve Docker Compose kurulu olmalıdır. Depo kökünde:
 
 ```sh
-python -m venv .venv
-# Ortamı işletim sisteminize göre etkinleştirin.
-python -m pip install -r requirements.txt
-# .env.example dosyasını .env olarak kopyalayın ve MongoDB adresini ayarlayın.
-python -m uvicorn server:app --host 127.0.0.1 --port 8000 --workers 1
+docker compose up --build -d
 ```
 
-## Testler
+Tarayıcı: **http://localhost:8080**. Sunucu kontrolü: http://localhost:8000/api/.
+Arayüz API ve WebSocket isteklerini aynı adresten sunucuya iletir.
+Varsayılan portlar yalnızca bu bilgisayardan erişilir.
 
-Yerel sunucu ve MongoDB çalışırken `backend` içinde:
+## Aynı Wi-Fi üzerinden telefonla oynama
+
+Depo kökünde `.env` dosyası oluşturun (örnek IP yerine bilgisayarınızın IP'sini yazın):
+
+```dotenv
+WEB_BIND=0.0.0.0
+ALLOWED_ORIGINS=http://192.168.1.50:8080,http://localhost:8080
+```
+
+`docker compose up -d` çalıştırın. Telefonlardan `http://192.168.1.50:8080`
+adresini açın. Aynı Wi-Fi kullanılmalı; gerekirse güvenlik duvarında yalnızca
+özel ağ için 8080 portuna izin verin. Bu ayarlar yerel test içindir, internete
+port yönlendirmesi yapmayın. Tarayıcı depolaması oturumu korumak için açık olmalıdır.
+
+## Docker olmadan geliştirme
+
+Python 3.12, Node.js 22 ve npm gerekir.
+
+`backend` klasöründe sanal Python ortamı oluşturup etkinleştirin:
 
 ```sh
 python -m pip install -r requirements-dev.txt
-python -m pytest tests/test_vampir_game.py -q
+python -m uvicorn server:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Testlerin varsayılan hedefi localhost'tur; Emergent'a istek göndermez.
-Uzak test sunucusu için EXPO_PUBLIC_BACKEND_URL belirtilebilir. Testler oda ve
-oyun geçmişi oluşturur; üretim veritabanına karşı çalıştırmayın.
+`frontend/.env.example` dosyasını `frontend/.env` olarak kopyalayın. Ardından
+`frontend` klasöründe:
 
-## Dağıtım ve veri taşıma
+```sh
+npm ci
+npm run web
+```
 
-- WebSocket destekleyen kendi sunucunuzda backend ve MongoDB'yi çalıştırın.
-- İnternete açmadan önce HTTPS/WSS ve erişim kontrolleri hazırlanmalıdır.
-- Mobil istemcinin EXPO_PUBLIC_BACKEND_URL değerini kendi HTTPS adresinize ayarlayın.
-- MongoDB verisi Docker'ın mongo-data biriminde saklanır. `down -v` veriyi siler.
-- GitHub aktarımı mevcut Emergent veritabanını taşımaz. Eski oyun geçmişi
-  isteniyorsa ayrıca dışa aktarılıp yeni MongoDB'ye alınmalıdır.
-- Bu dosyalar yerel bağımsız kurulum içindir; canlı sunucu veya mağaza yayını yapılmaz.
+Expo'nun gösterdiği adresi açın (varsayılan 8081). Farklı port kullanılıyorsa
+backend ALLOWED_ORIGINS ayarına bu adresi ekleyip sunucuyu yeniden başlatın.
 
-## Mevcut sınırlar — yayından önce
+Expo Go ile gerçek cihaz testi için EXPO_PUBLIC_BACKEND_URL bilgisayarın yerel IP'si
+olmalı (ör. http://192.168.1.50:8000). Backend'i yerel ağda dinletecek biçimde
+başlatın. Telefonda localhost bilgisayarınıza işaret etmez. Native üretim sürümünde
+kendi HTTPS sunucu adresinizi ayarlayın ve uygulamayı yeniden derleyin.
+EXPO_PUBLIC değişkenlerine gizli anahtar koymayın.
 
-Aktif odalar RAM'dedir. Sunucu yeniden başlatılınca devam eden oyunlar kaybolur;
-yalnızca tamamlanan oyunların geçmişi MongoDB'ye yazılır. Tek worker/tek backend
-örneği kullanın; yatay ölçekleme veya otomatik uyku oyunları kesebilir.
+## Veriler ve oturumlar
 
-Oyuncu kimliği public oda yanıtında bulunuyor ve WebSocket bu kimliği kabul ediyor.
-İnternet yayını öncesinde ayrı gizli oturum belirteçleriyle kimlik doğrulama gerekir.
-CORS tek başına bu açığı kapatmaz. Bu kurulum herkese açık üretim yayını değildir.
+- Docker'da SQLite dosyası `game-data` kalıcı biriminde `/data/game.sqlite3` yolundadır.
+- Docker olmadan varsayılan dosya `backend/data/game.sqlite3`; DATABASE_PATH ile değişir.
+- Roller, gece seçimleri, oylar ve oyuncu oturumlarının özetleri durum güncellemelerinden
+  önce kaydedilir. Yeniden başlatmada yüklenir; cihazlar anahtarlarıyla yeniden bağlanır.
+- Her oyuncunun ayrı rastgele oturum anahtarı vardır. Sunucuda yalnızca SHA-256 özeti
+  saklanır. Anahtar URL'ye eklenmez; WebSocket'in ilk mesajında doğrulanır.
+- Native cihazda SecureStore, web'de tarayıcı depolaması kullanılır. Tarayıcı verisini
+  silmek/başka cihaza geçmek oturumu taşımaz. HTTPS internet yayını için gereklidir.
+- Bir anahtar ile yeni bağlantı açılınca eski bağlantı kapatılır; yetkisiz giriş mevcut
+  oyuncuyu düşüremez. Oda kodunu bilen herkes lobiye katılabilir.
+- X düğmesi ana ekrana döner; mevcut oturum bilgisi cihazda kalır. Bu tam hesap/oturum
+  kapatma değildir. Eski, anahtarsız Emergent odaları yeni sunucuda sürdürülemez.
+- Tek backend örneği / tek worker çalıştırın. Birden çok süreç canlı bağlantıları paylaşmaz.
+  Kalıcı disk olmayan hosting kullanmayın. Oda temizliği ve yüksek trafik için sınırlama
+  politikaları henüz yoktur; ilk kullanım küçük, davetli gruplar içindir.
 
-Mobil paket kimlikleri değiştirilmedi: bu kimliklerdeki Emergent sözcüğü bir
-çalışma zamanı bağımlılığı değildir; mevcut kurulum/yayın kimliği korunur.
-Mağaza imzalama ve Expo/EAS hesap sahipliği yayın aşamasında ayrıca kontrol edilir.
+## Yedekleme ve eski geçmişi alma
+
+Çalışan SQLite dosyasını düz kopyalamak yerine tutarlı yedek alın:
+
+```sh
+docker compose exec backend python backup.py /data/backup-2026-10-24.sqlite3
+docker compose cp backend:/data/backup-2026-10-24.sqlite3 ./backup-2026-10-24.sqlite3
+```
+
+Her yedek için yeni dosya adı seçin. Yedekleri ayrıca güvenli başka bir yerde tutun;
+oyuncu oturum özetleri ve özel roller içerir. `docker compose down -v` kalıcı veriyi siler.
+Geri yüklemeden önce servisleri durdurun ve mevcut verinin yedeğini alın.
+
+GitHub aktarımı eski veritabanını içermez. Emergent'tan **games** koleksiyonunu JSON
+dizisi veya JSONL olarak dışa aktarabilirseniz (eski sunucuda aktif oyunlar taşınmaz):
+
+```sh
+docker compose cp games.json backend:/tmp/games.json
+docker compose exec backend python import_history.py /tmp/games.json
+```
+
+Önce yedek alın. Aynı oyun ID'leri ikinci kez eklenmez. Araç yalnızca verilen dosyayı
+okur, Emergent'a bağlanmaz. Eski geçmiş dosyası bu çalışmada alınmadı.
+
+## İnternette yayın
+
+Bir Linux sunucu, Docker, alan adı ve HTTPS gerekir. Alan adı sunucunun IP'sine yönelmeli.
+Kök `.env` dosyası örneği:
+
+```dotenv
+DOMAIN=oyun.example.com
+ALLOWED_ORIGINS=https://oyun.example.com
+```
+
+```sh
+docker compose -f compose.yaml -f compose.production.yaml up --build -d
+```
+
+Caddy 80/443 üzerinden HTTPS sağlar ve web servisine iletir. Sunucu güvenlik duvarında
+80/443 açılır; 8000 ve 8080 yalnızca loopback'te kalır (WEB_BIND/BACKEND_BIND'i üretimde
+0.0.0.0 yapmayın). Sertifika için DNS'in doğru olması ve bu portların erişilebilirliği
+şarttır. Bu dosyaların eklenmesi canlı yayın yapıldığı anlamına gelmez.
+
+## Kontroller
+
+Depo kökünde:
+
+```sh
+python -m pip install -r backend/requirements-dev.txt
+python -m pytest backend/tests -q
+```
+
+Testler geçici SQLite dosyaları ve otomatik başlatılan yerel sunucu kullanır.
+EXPO_PUBLIC_BACKEND_URL tanımlarsanız entegrasyon testleri o sunucuda test odaları
+oluşturur; üretim adresi vermeyin. Gerçek süreç yeniden başlatma testi yalnızca yerelde çalışır.
+
+`frontend` klasöründe:
+
+```sh
+npm run typecheck
+npm run lint
+npm run build:web
+```
+
+Python testleri, TypeScript ve web derlemesi çalıştırıldı. Docker imajlarının çalışması,
+HTTPS sertifikası ve gerçek Android/iOS cihaz denemesi hedef ortamda doğrulanmalıdır.
+Mobil paket kimlikleri korundu; adlarındaki Emergent sözcüğü çalışma zamanı bağımlılığı
+oluşturmaz. Mağaza yayını için hesap sahipliği, imzalama ve cihaz testleri ayrıca gerekir.

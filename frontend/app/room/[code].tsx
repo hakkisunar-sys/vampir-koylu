@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, Share } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { theme, ROLE_INFO } from "@/src/theme";
@@ -11,28 +11,36 @@ export default function RoomScreen() {
   const { code: rawCode, pid: rawPid } = useLocalSearchParams<{ code: string; pid?: string }>();
   const router = useRouter();
   const code = String(rawCode || "").toUpperCase();
-  const [playerId, setPlayerId] = useState<string | null>(rawPid ? String(rawPid) : null);
-  const [resolving, setResolving] = useState(!rawPid);
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+    setResolving(true);
+    setPlayerId(null);
+    setToken(null);
     (async () => {
-      if (!playerId && code) {
-        const saved = await storage.getItem(`vk_pid_${code}`, "" as string);
-        if (saved) setPlayerId(saved);
+      const saved = await storage.getItem(`vk_pid_${code}`, "");
+      const secret = await storage.secureGet(`vk_token_${code}`, "");
+      if (!cancelled) {
+        setPlayerId(saved || (rawPid ? String(rawPid) : null));
+        setToken(secret || null);
         setResolving(false);
       }
     })();
-  }, [code, playerId]);
+    return () => { cancelled = true; };
+  }, [code, rawPid]);
 
-  const { state, chat, error, connected, send, clearError } = useGameSocket(code, playerId);
+  const { state, chat, error, connected, send, clearError } = useGameSocket(code, playerId, token);
 
   // Persist active room for "Devam Et" on home; clear when game ends
   useEffect(() => {
-    if (code && playerId) {
+    if (code && playerId && token) {
       storage.setItem("vk_active_room", code);
       storage.setItem(`vk_pid_${code}`, playerId);
     }
-  }, [code, playerId]);
+  }, [code, playerId, token]);
 
   useEffect(() => {
     if (state?.phase === "ended") storage.removeItem("vk_active_room");
@@ -51,10 +59,10 @@ export default function RoomScreen() {
     );
   }
 
-  if (!playerId) {
+  if (!playerId || !token) {
     return (
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-        <Text style={styles.errorBig} testID="missing-pid">Oyuncu kimliği bulunamadı. Lütfen ana ekrandan tekrar katılın.</Text>
+        <Text style={styles.errorBig} testID="missing-pid">Bu cihazda geçerli oyun oturumu bulunamadı. Lütfen ana ekrandan tekrar katılın.</Text>
         <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace("/")}> 
           <Text style={styles.primaryBtnText}>ANA EKRAN</Text>
         </TouchableOpacity>
@@ -66,10 +74,11 @@ export default function RoomScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={{ paddingTop: 60, alignItems: "center" }}>
-          <ActivityIndicator color={theme.colors.primary} />
+          {!error && <ActivityIndicator color={theme.colors.primary} />}
           <Text style={{ color: theme.colors.textSecondary, marginTop: 16 }}>
-            {connected ? "Oda yükleniyor..." : "Sunucuya bağlanılıyor..."}
+            {error || (connected ? "Oda yükleniyor..." : "Sunucuya bağlanılıyor...")}
           </Text>
+          <TouchableOpacity onPress={handleLeave} style={styles.primaryBtn}><Text style={styles.primaryBtnText}>ANA EKRAN</Text></TouchableOpacity>
         </View>
       </SafeAreaView>
     );

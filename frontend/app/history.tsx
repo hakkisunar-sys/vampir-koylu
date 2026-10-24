@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { theme, ROLE_INFO } from "@/src/theme";
 
-const BACKEND = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BACKEND } from "@/src/config";
 
 type Game = {
   id: string;
@@ -20,15 +20,17 @@ export default function History() {
   const router = useRouter();
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch(`${BACKEND}/api/history`);
+        if (!res.ok) throw new Error("Geçmiş yüklenemedi");
         const data = await res.json();
         setGames(data || []);
-      } catch {}
+      } catch { setError("Oyun geçmişine ulaşılamadı. Bağlantını kontrol edip tekrar aç."); }
       setLoading(false);
     })();
   }, []);
@@ -68,8 +70,9 @@ export default function History() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
+        {error && <Text style={{ color: theme.colors.danger }}>{error}</Text>}
         {loading && <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 32 }} />}
-        {!loading && games.length === 0 && (
+        {!loading && !error && games.length === 0 && (
           <View style={styles.empty}>
             <Text style={styles.emptyEmoji}>🕯️</Text>
             <Text style={styles.emptyTitle}>Henüz oyun yok</Text>

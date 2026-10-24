@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
+import { BACKEND } from "@/src/config";
+import { useState, useCallback } from "react";
 import { Text, View, StyleSheet, TouchableOpacity, ImageBackground, ScrollView } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,7 +8,6 @@ import { theme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 const CASTLE_BG = "https://images.pexels.com/photos/34860323/pexels-photo-34860323.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
-const BACKEND = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 type ActiveRoom = { code: string; pid: string; phase: string; playerName: string };
 
@@ -23,12 +23,14 @@ export default function Home() {
     // Verify room still exists AND player still listed
     try {
       const res = await fetch(`${BACKEND}/api/rooms/${code}`);
-      if (!res.ok) throw new Error("gone");
+      if (res.status === 404) throw new Error("gone");
+      if (!res.ok) return;
       const st = await res.json();
       const me = (st.players || []).find((p: any) => p.id === pid);
       if (!me || st.phase === "ended") throw new Error("gone");
       setActive({ code, pid, phase: st.phase, playerName: me.name });
-    } catch {
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "gone") return;
       // Stale — clean up
       await storage.removeItem("vk_active_room");
       await storage.removeItem(`vk_pid_${code}`);
